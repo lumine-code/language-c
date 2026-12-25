@@ -106,6 +106,9 @@ Ref: c009222808634c1014f82438d4883753516a2c24
 Parser source: github:tree-sitter/tree-sitter-cpp#c009222808634c1014f82438d4883753516a2c24
 Resolved commit: c009222808634c1014f82438d4883753516a2c24
 
+Parser source: github:tree-sitter/tree-sitter-cpp#70095df84e82f9d022ed884aaf6d002dca0cc11d
+Resolved commit: 70095df84e82f9d022ed884aaf6d002dca0cc11d
+
 Original file: LICENSE
 
 The MIT License (MIT)

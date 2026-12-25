@@ -1,4 +1,4 @@
-describe("C++ module declarations", () => {
+describe("C++ upstream parser regressions", () => {
   let editor;
 
   beforeEach(async () => {
@@ -32,5 +32,40 @@ describe("C++ module declarations", () => {
     expect(editor.scopeDescriptorForBufferPosition([0, 14]).getScopesArray()).toContain(
       "entity.name.namespace.cpp",
     );
+  });
+
+  it("parses consteval if branches and parenthesized array delete operands", async () => {
+    editor.setText(
+      [
+        "void release(char *buffer) {",
+        "  if consteval { return; }",
+        "  else { delete[] (buffer); }",
+        "}",
+      ].join("\n"),
+    );
+    await editor.languageMode.ready;
+    const root = editor.languageMode.tree.rootNode;
+    expect(root.hasError).toBe(false);
+    const [branch] = root.descendantsOfType("if_statement");
+    expect(branch?.childForFieldName("consequence")?.type).toBe("compound_statement");
+    expect(branch?.childForFieldName("alternative")?.type).toBe("else_clause");
+    const [deletion] = root.descendantsOfType("delete_expression");
+    expect(deletion?.firstNamedChild?.type).toBe("parenthesized_expression");
+  });
+
+  it("parses multiple using declarations and pure virtual conversion operators", async () => {
+    editor.setText(
+      "using library::input, library::output;\nstruct Value { virtual operator int() = 0; };",
+    );
+    await editor.languageMode.ready;
+    const root = editor.languageMode.tree.rootNode;
+    expect(root.hasError).toBe(false);
+    const [declaration] = root.descendantsOfType("using_declaration");
+    expect(declaration.namedChildren.map((node) => node.text)).toEqual([
+      "library::input",
+      "library::output",
+    ]);
+    const [conversion] = root.descendantsOfType("operator_cast");
+    expect(conversion.parent.descendantsOfType("pure_virtual_clause").length).toBe(1);
   });
 });
