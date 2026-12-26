@@ -1,9 +1,11 @@
+const { describe, beforeEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const { Point } = require("lumine");
 const fs = require("fs");
 const path = require("path");
 
-const sharedHighlightsPath = path.join(__dirname, "..", "grammars", "c-shared-highlights.scm");
-const cppHighlightsPath = path.join(__dirname, "..", "grammars", "cpp-highlights.scm");
+const sharedHighlightsPath = path.join(__dirname, "../..", "grammars", "c-shared-highlights.scm");
+const cppHighlightsPath = path.join(__dirname, "../..", "grammars", "cpp-highlights.scm");
 
 describe("WASM Tree-sitter C grammar", () => {
   beforeEach(async () => {
@@ -20,19 +22,19 @@ describe("WASM Tree-sitter C grammar", () => {
   }
 
   it("passes grammar tests", async () => {
-    await runGrammarTests(path.join(__dirname, "fixtures", "sample.c"), /\/\//);
-    await runGrammarTests(path.join(__dirname, "fixtures", "sample.cpp"), /\/\//);
+    await runGrammarTests(path.join(__dirname, "../../spec/fixtures", "sample.c"), /\/\//);
+    await runGrammarTests(path.join(__dirname, "../../spec/fixtures", "sample.cpp"), /\/\//);
   });
 
   it("keeps shared C and C++ parameter scopes with leaf-rooted queries", async () => {
     const querySource = fs.readFileSync(sharedHighlightsPath, "utf8");
-    expect(querySource).toContain('(#is? test.typeAt "parent parameter_list")');
-    expect(querySource).not.toMatch(/\(parameter_list\s+["(]/);
-    expect(querySource).not.toMatch(/\((?:string_literal|char_literal)\s+\(escape_sequence\)/);
-    expect(querySource).not.toMatch(/\(preproc_params\s+(?:\(identifier\)|"\.\.\.")/);
-    expect(querySource).toContain('(#is? test.childOfType "string_literal char_literal")');
-    expect(querySource).toContain("(#is? test.childOfType preproc_params)");
-    expect(fs.readFileSync(cppHighlightsPath, "utf8")).not.toContain("(escape_sequence)");
+    assert.ok(querySource.includes('(#is? test.typeAt "parent parameter_list")'));
+    assert.doesNotMatch(querySource, /\(parameter_list\s+["(]/);
+    assert.doesNotMatch(querySource, /\((?:string_literal|char_literal)\s+\(escape_sequence\)/);
+    assert.doesNotMatch(querySource, /\(preproc_params\s+(?:\(identifier\)|"\.\.\.")/);
+    assert.ok(querySource.includes('(#is? test.childOfType "string_literal char_literal")'));
+    assert.ok(querySource.includes("(#is? test.childOfType preproc_params)"));
+    assert.ok(!fs.readFileSync(cppHighlightsPath, "utf8").includes("(escape_sequence)"));
 
     for (const [scopeName, segment] of [
       ["source.c", "c"],
@@ -49,18 +51,22 @@ describe("WASM Tree-sitter C grammar", () => {
           .scopeDescriptorForBufferPosition(editor.getBuffer().positionForCharacterIndex(index))
           .getScopesArray();
 
-      expect(scopesAt(text.indexOf("f(") + 1)).toContain(
-        `punctuation.definition.parameters.begin.bracket.round.${segment}`,
+      assert.ok(
+        scopesAt(text.indexOf("f(") + 1).includes(
+          `punctuation.definition.parameters.begin.bracket.round.${segment}`,
+        ),
       );
-      expect(scopesAt(text.indexOf(") {"))).toContain(
-        `punctuation.definition.parameters.end.bracket.round.${segment}`,
+      assert.ok(
+        scopesAt(text.indexOf(") {")).includes(
+          `punctuation.definition.parameters.end.bracket.round.${segment}`,
+        ),
       );
       const emptyString = text.indexOf('""');
-      expect(scopesAt(emptyString)).toContain(`punctuation.definition.string.begin.${segment}`);
-      expect(scopesAt(emptyString)).not.toContain(`punctuation.definition.string.end.${segment}`);
-      expect(scopesAt(emptyString + 1)).toContain(`punctuation.definition.string.end.${segment}`);
-      expect(scopesAt(emptyString + 1)).not.toContain(
-        `punctuation.definition.string.begin.${segment}`,
+      assert.ok(scopesAt(emptyString).includes(`punctuation.definition.string.begin.${segment}`));
+      assert.ok(!scopesAt(emptyString).includes(`punctuation.definition.string.end.${segment}`));
+      assert.ok(scopesAt(emptyString + 1).includes(`punctuation.definition.string.end.${segment}`));
+      assert.ok(
+        !scopesAt(emptyString + 1).includes(`punctuation.definition.string.begin.${segment}`),
       );
 
       editor.setText(
@@ -74,19 +80,20 @@ describe("WASM Tree-sitter C grammar", () => {
         startPosition: new Point(closingRow, 0),
         endPosition: new Point(closingRow, 1),
       });
-      expect(
+      assert.equal(
         captures.some(
           ({ name, node }) =>
             name === `punctuation.definition.parameters.end.bracket.round.${segment}` &&
             node.startPosition.row === closingRow,
         ),
-      ).toBe(true);
+        true,
+      );
 
       const middleCaptures = await highlightCaptures(editor, {
         startPosition: new Point(3000, 0),
         endPosition: new Point(3006, 0),
       });
-      expect(middleCaptures.length).toBeLessThanOrEqual(150);
+      assert.ok(middleCaptures.length <= 150);
     }
   });
 
@@ -102,15 +109,15 @@ describe("WASM Tree-sitter C grammar", () => {
       );
       await editor.languageMode.ready;
 
-      expect((await highlightCaptures(editor)).length).toBeLessThanOrEqual(40000);
-      expect(
+      assert.ok((await highlightCaptures(editor)).length <= 40000);
+      assert.ok(
         (
           await highlightCaptures(editor, {
             startPosition: new Point(400, 0),
             endPosition: new Point(406, 0),
           })
-        ).length,
-      ).toBeLessThanOrEqual(240);
+        ).length <= 240,
+      );
     }
   });
 
@@ -124,29 +131,36 @@ describe("WASM Tree-sitter C grammar", () => {
     editor.setText(lines.join("\r\n"));
     await editor.languageMode.ready;
 
-    expect(
-      editor.scopeDescriptorForBufferPosition([0, lines[0].indexOf("<")]).getScopesArray(),
-    ).toContain("punctuation.definition.parameters.begin.bracket.angle.cpp");
-    expect(editor.scopeDescriptorForBufferPosition([6001, 0]).getScopesArray()).toContain(
-      "punctuation.definition.parameters.end.bracket.angle.cpp",
+    assert.ok(
+      editor
+        .scopeDescriptorForBufferPosition([0, lines[0].indexOf("<")])
+        .getScopesArray()
+        .includes("punctuation.definition.parameters.begin.bracket.angle.cpp"),
+    );
+    assert.ok(
+      editor
+        .scopeDescriptorForBufferPosition([6001, 0])
+        .getScopesArray()
+        .includes("punctuation.definition.parameters.end.bracket.angle.cpp"),
     );
 
     const captures = await highlightCaptures(editor, {
       startPosition: new Point(3000, 0),
       endPosition: new Point(3006, 0),
     });
-    expect(captures.length).toBeLessThanOrEqual(36);
-    expect(
+    assert.ok(captures.length <= 36);
+    assert.equal(
       captures.every(
         (capture) =>
           capture.node.startPosition.row >= 3000 && capture.node.startPosition.row < 3006,
       ),
-    ).toBe(true);
+      true,
+    );
 
     const query = fs.readFileSync(cppHighlightsPath, "utf8");
-    expect(query).toContain("(#is? test.childOfType template_argument_list)");
-    expect(query).toContain("(#is? test.childOfType template_parameter_list)");
-    expect(query).not.toMatch(/\(template_(?:argument|parameter)_list\s+"<"/);
+    assert.ok(query.includes("(#is? test.childOfType template_argument_list)"));
+    assert.ok(query.includes("(#is? test.childOfType template_parameter_list)"));
+    assert.doesNotMatch(query, /\(template_(?:argument|parameter)_list\s+"<"/);
   });
 
   it("keeps macro parameters and multiline string escapes tile-local", async () => {
@@ -162,29 +176,37 @@ describe("WASM Tree-sitter C grammar", () => {
       editor.setText(macroLines.join("\r\n"));
       await editor.languageMode.ready;
 
-      expect(
+      assert.equal(
         editor.getSyntaxNodeAtBufferPosition(
           [0, 0],
           (node) => !node.parent && node.startIndex === 0,
         ).hasError,
-      ).toBe(false);
+        false,
+      );
       const parameterCaptures = (
         await highlightCaptures(editor, {
           startPosition: new Point(3000, 0),
           endPosition: new Point(3006, 0),
         })
       ).filter(({ name }) => name === `variable.parameter.preprocessor.${segment}`);
-      expect(parameterCaptures.length).toBe(6);
-      expect(
+      assert.equal(parameterCaptures.length, 6);
+      assert.equal(
         parameterCaptures.every(
           ({ node }) => node.startPosition.row >= 3000 && node.startPosition.row < 3006,
         ),
-      ).toBe(true);
-      expect(editor.scopeDescriptorForBufferPosition([3000, 2]).getScopesArray()).toContain(
-        `variable.parameter.preprocessor.${segment}`,
+        true,
       );
-      expect(editor.scopeDescriptorForBufferPosition([6001, 2]).getScopesArray()).toContain(
-        `keyword.operator.ellipsis.${segment}`,
+      assert.ok(
+        editor
+          .scopeDescriptorForBufferPosition([3000, 2])
+          .getScopesArray()
+          .includes(`variable.parameter.preprocessor.${segment}`),
+      );
+      assert.ok(
+        editor
+          .scopeDescriptorForBufferPosition([6001, 2])
+          .getScopesArray()
+          .includes(`keyword.operator.ellipsis.${segment}`),
       );
 
       const stringLines = ['const char *value = "\\'];
@@ -192,14 +214,18 @@ describe("WASM Tree-sitter C grammar", () => {
       stringLines.push('";');
       editor.setText(stringLines.join("\r\n"));
       await editor.languageMode.atTransactionEnd();
-      expect(
+      assert.equal(
         editor.getSyntaxNodeAtBufferPosition(
           [0, 0],
           (node) => !node.parent && node.startIndex === 0,
         ).hasError,
-      ).toBe(false);
-      expect(editor.scopeDescriptorForBufferPosition([3000, 0]).getScopesArray()).toContain(
-        `constant.character.escape.${segment}`,
+        false,
+      );
+      assert.ok(
+        editor
+          .scopeDescriptorForBufferPosition([3000, 0])
+          .getScopesArray()
+          .includes(`constant.character.escape.${segment}`),
       );
       const escapeCaptures = (
         await highlightCaptures(editor, {
@@ -207,12 +233,13 @@ describe("WASM Tree-sitter C grammar", () => {
           endPosition: new Point(3006, 0),
         })
       ).filter(({ name }) => name === `constant.character.escape.${segment}`);
-      expect(escapeCaptures.length).toBe(6);
-      expect(
+      assert.equal(escapeCaptures.length, 6);
+      assert.equal(
         escapeCaptures.every(
           ({ node }) => node.startPosition.row >= 3000 && node.startPosition.row < 3006,
         ),
-      ).toBe(true);
+        true,
+      );
     }
   });
 
@@ -225,6 +252,6 @@ describe("WASM Tree-sitter C grammar", () => {
 
     const point = editor.getBuffer().positionForCharacterIndex(text.indexOf("BAR"));
     const scopes = editor.scopeDescriptorForBufferPosition(point).getScopesArray();
-    expect(scopes).not.toContain("storage.type.c");
+    assert.ok(!scopes.includes("storage.type.c"));
   });
 });

@@ -1,8 +1,10 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("c conservative indentation", () => {
   let editor;
   beforeEach(async () => {
     editor = null;
-    jasmine.useRealClock();
+
     await lumine.packages.activatePackage("language-c");
   });
   afterEach(() => editor?.destroy());
@@ -13,46 +15,46 @@ describe("c conservative indentation", () => {
     }
     editor.update({ autoIndent: true, tabLength: 2, softTabs: true });
     editor.setText(text);
-    expect(await editor.whenGrammarSettled()).toBe(true);
+    assert.equal(await editor.whenGrammarSettled(), true);
   }
   describe("c", () => {
     it("indents Enter inside a block", async () => {
       await start("indentation.c", "void main() {\n}");
       editor.setCursorBufferPosition([0, Infinity]);
       await editor.insertNewline();
-      expect(editor.lineTextForBufferRow(1)).toBe("  ");
+      assert.equal(editor.lineTextForBufferRow(1), "  ");
     });
     it("dedents a typed closing brace", async () => {
       await start("indentation.c", "void main() {\n  run();\n  ");
       editor.setCursorBufferPosition([2, Infinity]);
       await editor.insertText("}", { autoIndent: true, autoDecreaseIndent: true });
       await editor.whenGrammarSettled();
-      expect(editor.lineTextForBufferRow(2)).toBe("}");
+      assert.equal(editor.lineTextForBufferRow(2), "}");
     });
     it("reindents a body and its closing delimiter once", async () => {
       await start("indentation.c", "void main() {\nrun();\n}");
       await editor.autoIndentBufferRows(0, 2);
-      expect(editor.getText()).toBe("void main() {\n  run();\n}");
+      assert.equal(editor.getText(), "void main() {\n  run();\n}");
     });
     it("does not add indent after a complete one-line block or delimiters in a comment", async () => {
       for (const text of ["void main() { run(); }", "// { [ ("]) {
         await start("indentation.c", text);
         editor.moveToEndOfLine();
         await editor.insertNewline();
-        expect(editor.lineTextForBufferRow(1)).toBe("");
+        assert.equal(editor.lineTextForBufferRow(1), "");
       }
     });
     it("preserves multiline literal whitespace during reindent", async () => {
       const source = 'const char *value = "first\\\n      { [ (\\\n  last";';
       await start("indentation.c", source);
       await editor.autoIndentBufferRows(0, editor.getLastBufferRow());
-      expect(editor.getText()).toBe(source);
+      assert.equal(editor.getText(), source);
     });
     it("preserves multiline comment interiors during reindent", async () => {
       const source = "/* first\n      { [ (\n  last */";
       await start("indentation.c", source);
       await editor.autoIndentBufferRows(0, editor.getLastBufferRow());
-      expect(editor.getText()).toBe(source);
+      assert.equal(editor.getText(), source);
     });
   });
   describe("cpp", () => {
@@ -60,39 +62,39 @@ describe("c conservative indentation", () => {
       await start("indentation.cpp", "void main() {\n}");
       editor.setCursorBufferPosition([0, Infinity]);
       await editor.insertNewline();
-      expect(editor.lineTextForBufferRow(1)).toBe("  ");
+      assert.equal(editor.lineTextForBufferRow(1), "  ");
     });
     it("dedents a typed closing brace", async () => {
       await start("indentation.cpp", "void main() {\n  run();\n  ");
       editor.setCursorBufferPosition([2, Infinity]);
       await editor.insertText("}", { autoIndent: true, autoDecreaseIndent: true });
       await editor.whenGrammarSettled();
-      expect(editor.lineTextForBufferRow(2)).toBe("}");
+      assert.equal(editor.lineTextForBufferRow(2), "}");
     });
     it("reindents a body and its closing delimiter once", async () => {
       await start("indentation.cpp", "void main() {\nrun();\n}");
       await editor.autoIndentBufferRows(0, 2);
-      expect(editor.getText()).toBe("void main() {\n  run();\n}");
+      assert.equal(editor.getText(), "void main() {\n  run();\n}");
     });
     it("does not add indent after a complete one-line block or delimiters in a comment", async () => {
       for (const text of ["void main() { run(); }", "// { [ ("]) {
         await start("indentation.cpp", text);
         editor.moveToEndOfLine();
         await editor.insertNewline();
-        expect(editor.lineTextForBufferRow(1)).toBe("");
+        assert.equal(editor.lineTextForBufferRow(1), "");
       }
     });
     it("preserves multiline literal whitespace during reindent", async () => {
       const source = 'const char *value = R"(first\n      { [ (\n  last)";';
       await start("indentation.cpp", source);
       await editor.autoIndentBufferRows(0, editor.getLastBufferRow());
-      expect(editor.getText()).toBe(source);
+      assert.equal(editor.getText(), source);
     });
     it("preserves multiline comment interiors during reindent", async () => {
       const source = "/* first\n      { [ (\n  last */";
       await start("indentation.cpp", source);
       await editor.autoIndentBufferRows(0, editor.getLastBufferRow());
-      expect(editor.getText()).toBe(source);
+      assert.equal(editor.getText(), source);
     });
   });
   it("keeps one-line switch and access declarations from indenting their following row", async () => {
@@ -101,7 +103,7 @@ describe("c conservative indentation", () => {
       ["test.cpp", "class Test { public: void run() {} };"],
     ]) {
       await start(file, text + "\n");
-      expect(await editor.suggestedIndentForBufferRow(1)).toBe(0);
+      assert.equal(await editor.suggestedIndentForBufferRow(1), 0);
     }
   });
   it("retains the case label level after an inline body", async () => {
@@ -109,14 +111,14 @@ describe("c conservative indentation", () => {
       await start(file, "void main() {\n  switch (value) {\n    case 1: run();\n  }\n}");
       editor.setCursorBufferPosition([2, Infinity]);
       await editor.insertNewline();
-      expect(editor.lineTextForBufferRow(3)).toBe("    ");
+      assert.equal(editor.lineTextForBufferRow(3), "    ");
     }
   });
   it("indents after a colon-only case header", async () => {
     await start("header.c", "void main() {\n  switch (value) {\n    case 1:\n  }\n}");
     editor.setCursorBufferPosition([2, Infinity]);
     await editor.insertNewline();
-    expect(editor.lineTextForBufferRow(3)).toBe("      ");
+    assert.equal(editor.lineTextForBufferRow(3), "      ");
   });
 
   it("does not indent raw-string opener parentheses recovered from unfinished C++ literals", async () => {
@@ -131,7 +133,7 @@ describe("c conservative indentation", () => {
       await start("raw.cpp", source);
       editor.setCursorBufferPosition([0, Infinity]);
       await editor.insertNewline();
-      expect(editor.lineTextForBufferRow(1)).withContext(source).toBe("");
+      assert.equal(editor.lineTextForBufferRow(1), "", source);
     }
   });
 
@@ -139,11 +141,11 @@ describe("c conservative indentation", () => {
     await start("raw.cpp", 'void run() {\n  auto value = R"({');
     editor.setCursorBufferPosition([1, Infinity]);
     await editor.insertNewline();
-    expect(editor.lineTextForBufferRow(2)).toBe("  ");
+    assert.equal(editor.lineTextForBufferRow(2), "  ");
     await start("raw.cpp", 'auto value = R"(first\nlast)";');
     editor.setCursorBufferPosition([0, Infinity]);
     await editor.insertNewline();
-    expect(editor.lineTextForBufferRow(1)).toBe("");
+    assert.equal(editor.lineTextForBufferRow(1), "");
   });
 
   it("keeps unfinished C++ containers independent of raw-string parentheses", async () => {
@@ -157,7 +159,7 @@ describe("c conservative indentation", () => {
       await start("raw.cpp", source);
       editor.setCursorBufferPosition([0, Infinity]);
       await editor.insertNewline();
-      expect(editor.lineTextForBufferRow(1)).withContext(source).toBe("  ");
+      assert.equal(editor.lineTextForBufferRow(1), "  ", source);
     }
   });
 });

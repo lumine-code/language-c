@@ -1,3 +1,5 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("C++ upstream parser regressions", () => {
   let editor;
 
@@ -13,24 +15,29 @@ describe("C++ upstream parser regressions", () => {
     editor.setText("export module demo;\nimport std;\nexport int value() { return 1; }\n");
     await editor.languageMode.ready;
     const root = editor.languageMode.tree.rootNode;
-    expect(root.hasError).toBe(false);
-    expect(root.namedChildren.map((node) => node.type)).toEqual([
-      "module_declaration",
-      "import_declaration",
-      "export_declaration",
-    ]);
+    assert.equal(root.hasError, false);
+    assert.deepEqual(
+      root.namedChildren.map((node) => node.type),
+      ["module_declaration", "import_declaration", "export_declaration"],
+    );
     for (const point of [
       [0, 0],
       [0, 7],
       [1, 0],
       [2, 0],
     ]) {
-      expect(editor.scopeDescriptorForBufferPosition(point).getScopesArray()).toContain(
-        "keyword.control.import.cpp",
+      assert.ok(
+        editor
+          .scopeDescriptorForBufferPosition(point)
+          .getScopesArray()
+          .includes("keyword.control.import.cpp"),
       );
     }
-    expect(editor.scopeDescriptorForBufferPosition([0, 14]).getScopesArray()).toContain(
-      "entity.name.namespace.cpp",
+    assert.ok(
+      editor
+        .scopeDescriptorForBufferPosition([0, 14])
+        .getScopesArray()
+        .includes("entity.name.namespace.cpp"),
     );
   });
 
@@ -45,12 +52,12 @@ describe("C++ upstream parser regressions", () => {
     );
     await editor.languageMode.ready;
     const root = editor.languageMode.tree.rootNode;
-    expect(root.hasError).toBe(false);
+    assert.equal(root.hasError, false);
     const [branch] = root.descendantsOfType("if_statement");
-    expect(branch?.childForFieldName("consequence")?.type).toBe("compound_statement");
-    expect(branch?.childForFieldName("alternative")?.type).toBe("else_clause");
+    assert.equal(branch?.childForFieldName("consequence")?.type, "compound_statement");
+    assert.equal(branch?.childForFieldName("alternative")?.type, "else_clause");
     const [deletion] = root.descendantsOfType("delete_expression");
-    expect(deletion?.firstNamedChild?.type).toBe("parenthesized_expression");
+    assert.equal(deletion?.firstNamedChild?.type, "parenthesized_expression");
   });
 
   it("parses multiple using declarations and pure virtual conversion operators", async () => {
@@ -59,13 +66,13 @@ describe("C++ upstream parser regressions", () => {
     );
     await editor.languageMode.ready;
     const root = editor.languageMode.tree.rootNode;
-    expect(root.hasError).toBe(false);
+    assert.equal(root.hasError, false);
     const [declaration] = root.descendantsOfType("using_declaration");
-    expect(declaration.namedChildren.map((node) => node.text)).toEqual([
-      "library::input",
-      "library::output",
-    ]);
+    assert.deepEqual(
+      declaration.namedChildren.map((node) => node.text),
+      ["library::input", "library::output"],
+    );
     const [conversion] = root.descendantsOfType("operator_cast");
-    expect(conversion.parent.descendantsOfType("pure_virtual_clause").length).toBe(1);
+    assert.equal(conversion.parent.descendantsOfType("pure_virtual_clause").length, 1);
   });
 });
