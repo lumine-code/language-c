@@ -1,15 +1,11 @@
-const { describe, beforeEach, afterEach, it } = require("node:test");
+const { describe, beforeEach, it } = require("node:test");
 const assert = require("node:assert/strict");
 describe("C++ upstream parser regressions", () => {
   let editor;
 
-  beforeEach(async () => {
-    await lumine.packages.activatePackage("language-c");
-    editor = await lumine.workspace.open();
-    editor.setGrammar(lumine.grammars.grammarForScopeName("source.cpp"));
+  beforeEach(async (t) => {
+    editor = await globalThis.grammarFixtures.open(t, "language-c", "source.cpp");
   });
-
-  afterEach(() => editor?.destroy());
 
   it("parses and highlights module, import and export declarations", async () => {
     editor.setText("export module demo;\nimport std;\nexport int value() { return 1; }\n");
